@@ -1,0 +1,39 @@
+#!/usr/bin/env -S uv run -q --script
+# /// script
+# requires-python = ">=3.13"
+# dependencies = ["ghosttpy>=0.1.2,<0.2"]
+# ///
+"""Fork the Claude Code session in the focused Ghostty tab into a new tab.
+
+Reads the focused terminal's working directory and opens a new tab there
+that runs `claude --continue --fork-session`, giving you a copy of the
+current conversation under a new session ID. The command is typed into a
+normal login shell (via `initial_input`) so the tab has your usual PATH
+and stays open after Claude exits.
+
+Run via mise so uv is on PATH regardless of the caller's environment:
+
+    mise x -C ~/dotfiles -- claude-fork-tab
+"""
+
+import sys
+
+from ghosttpy import Ghostty
+
+FORK_COMMAND = "claude --continue --fork-session\n"
+
+
+def main() -> int:
+    g = Ghostty()
+    if not g.is_running:
+        print("Ghostty is not running", file=sys.stderr)
+        return 1
+
+    window = g.front_window
+    cwd = window.selected_tab.focused_terminal.working_directory
+    window.new_tab(working_directory=cwd, initial_input=FORK_COMMAND)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,7 @@
+[tools]
+uv = "0.12.13"
+
+[env]
+# Put this repo's scripts on PATH whenever mise activates here,
+# including `mise x -C ~/dotfiles -- <script>` from outside a shell.
+_.path = ["{{config_root}}/bin"]

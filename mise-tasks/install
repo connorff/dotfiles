@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+#MISE description="Symlink Alfred workflows in alfred/ into Alfred's workflows directory"
+set -euo pipefail
+
+dest="$HOME/Library/Application Support/Alfred/Alfred.alfredpreferences/workflows"
+
+for wf in "$MISE_CONFIG_ROOT"/alfred/*/; do
+  wf="${wf%/}"
+  bid=$(plutil -extract bundleid raw "$wf/info.plist")
+  link="$dest/$bid"
+
+  if [ -L "$link" ] && [ "$(readlink "$link")" = "$wf" ]; then
+    echo "ok       $bid"
+  elif [ -e "$link" ]; then
+    echo "skip     $bid (exists and is not our symlink: $link)"
+  else
+    ln -s "$wf" "$link"
+    echo "linked   $bid"
+  fi
+done
