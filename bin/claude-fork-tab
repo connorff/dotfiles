@@ -5,33 +5,90 @@
 # ///
 """Fork the Claude Code session in the focused Ghostty tab into a new tab.
 
-Reads the focused terminal's working directory and opens a new tab there
-that runs `claude --continue --fork-session`, giving you a copy of the
-current conversation under a new session ID. The command is typed into a
-normal login shell (via `initial_input`) so the tab has your usual PATH
-and stays open after Claude exits.
-
-Run via mise so uv is on PATH regardless of the caller's environment:
-
-    mise x -C ~/dotfiles -- claude-fork-tab
+Finds the session by matching the tab's working directory and title against
+the live-process files Claude Code keeps in ~/.claude/sessions/, then opens a
+new tab running `claude --resume <id> --fork-session`.
 """
 
+import itertools
+import json
+import os
+import re
+import shlex
 import sys
+from pathlib import Path
 
 from ghosttpy import Ghostty
 
-FORK_COMMAND = "claude --continue --fork-session\n"
+CLAUDE = Path.home() / ".claude"
+STATUS_GLYPH = re.compile(r"^[^\w\s]\s+")  # Claude prefixes titles with "✳ ", "◐ ", ...
+FORK_SUFFIX = re.compile(r" \(fork(?: \d+)?\)$")
+
+
+def is_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def title_of(session: dict) -> str:
+    """The text Claude shows in the tab title for this session."""
+    if session.get("nameSource", "derived") != "derived":
+        return session["name"]
+
+    # Unnamed sessions show the AI-generated title, recorded in the transcript.
+    project = session["cwd"].replace("/", "-")
+    transcript = CLAUDE / "projects" / project / f"{session['sessionId']}.jsonl"
+    title = ""
+    for line in transcript.read_text(errors="ignore").splitlines() if transcript.exists() else []:
+        if '"ai-title"' in line:
+            title = json.loads(line).get("aiTitle", title)
+
+    return title
+
+
+def live_sessions(cwd: str) -> list[dict]:
+    """Interactive Claude processes running in cwd, each with a 'title' added."""
+    found = []
+    for path in (CLAUDE / "sessions").glob("*.json"):
+        s = json.loads(path.read_text())
+        if s.get("kind") == "interactive" and is_alive(s["pid"]) and os.path.realpath(s["cwd"]) == cwd:
+            found.append(s | {"title": title_of(s)})
+
+    return found
+
+
+def fork_name(title: str, taken: set[str]) -> str:
+    """'<title> (fork)', or '(fork 2)', '(fork 3)', ... if those are in use."""
+    base = FORK_SUFFIX.sub("", title)
+    for n in itertools.count(1):
+        name = f"{base} (fork)" if n == 1 else f"{base} (fork {n})"
+        if name not in taken:
+            return name
 
 
 def main() -> int:
-    g = Ghostty()
-    if not g.is_running:
-        print("Ghostty is not running", file=sys.stderr)
-        return 1
+    window = Ghostty().front_window
+    term = window.selected_tab.focused_terminal
+    cwd = os.path.realpath(term.working_directory)
+    tab_title = STATUS_GLYPH.sub("", term.name or "").strip()
 
-    window = g.front_window
-    cwd = window.selected_tab.focused_terminal.working_directory
-    window.new_tab(working_directory=cwd, initial_input=FORK_COMMAND)
+    sessions = live_sessions(cwd)
+    candidates = sessions
+    if len(candidates) > 1:  # several sessions in this repo: the title tells them apart
+        candidates = [s for s in candidates if s["title"] and (tab_title.startswith(s["title"]) or s["title"].startswith(tab_title))]
+    if not candidates:
+        print(f"no live Claude session for tab {tab_title!r} in {cwd}", file=sys.stderr)
+        return 1
+    if len(candidates) > 1:
+        print(f"warning: {len(candidates)} live sessions titled {tab_title!r}; using the most recently active", file=sys.stderr)
+    session = max(candidates, key=lambda s: s.get("updatedAt", 0))
+
+    name = fork_name(session["title"] or tab_title, {s["title"] for s in sessions})
+    command = shlex.join(["claude", "--resume", session["sessionId"], "--fork-session", "--name", name])
+    window.new_tab(working_directory=cwd, initial_input=command + "\n")  # login shell, so PATH is right
     return 0
 
 

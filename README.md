@@ -21,12 +21,12 @@ mise run install      # symlinks alfred/* into Alfred's workflows dir
 
 ### `claude-fork-tab`
 
-Opens a new Ghostty tab in the focused tab's working directory running `claude --continue --fork-session`, duplicating the current Claude Code session under a new session ID.
+Duplicates the Claude Code session in the focused Ghostty tab into a new tab in the same directory. The copy runs as its own session, named after the original with a `(fork)` suffix. Requires Ghostty 1.3+.
+
+Terminal:
 
 ```sh
 mise x -C ~/dotfiles -- claude-fork-tab
 ```
 
-Dependencies are declared inline in the script and fetched by `uv` on first run. Requires Ghostty 1.3+ (for AppleScript support).
-
-**Alfred:** `alfred/claude-fork-tab` binds ⌘⇧F to the command above. To change the hotkey, edit it in Alfred's UI; the change lands in the repo via the symlink.
+Alfred: press ⌘⇧F while a Ghostty tab running Claude Code is focused.
