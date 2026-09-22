@@ -1,5 +1,6 @@
 [tools]
 uv = "0.12.13"
+oxfmt = "0.70.0"
 
 [env]
 # Put this repo's scripts on PATH whenever mise activates here,

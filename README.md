@@ -8,13 +8,14 @@ Personal helpers and (eventually) config files. Scripts live in `bin/` and are r
 brew install mise
 git clone <this repo> ~/dotfiles
 mise trust ~/dotfiles/mise.toml
-mise run install      # symlinks alfred/* into Alfred's workflows dir
+mise run install
 ```
 
 ## Layout
 
 - `bin/` — scripts, run via `mise x -C ~/dotfiles -- <name>`
-- `alfred/<name>/` — Alfred workflows as plain folders (`info.plist` + assets), symlinked into Alfred by `mise run install` so edits apply live
+- `alfred/workflows/<name>/` — Alfred workflows as plain folders (`info.plist` + assets), symlinked into Alfred by `mise run install`
+- `alfred/snippets/<collection>/` — Alfred snippet collections, one JSON file per snippet
 - `mise-tasks/` — repo tasks as standalone scripts, listed by `mise tasks`
 
 ## Scripts
@@ -30,3 +31,11 @@ mise x -C ~/dotfiles -- claude-fork-tab
 ```
 
 Alfred: press ⌘⇧F while a Ghostty tab running Claude Code is focused.
+
+## Snippets
+
+Snippets expand as you type in any app. Auto-expansion must be turned on once in Alfred Preferences under Features, Snippets.
+
+| Keyword | Expands to   |
+| ------- | ------------ |
+| `;teq`  | `==========` |

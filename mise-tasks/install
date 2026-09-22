@@ -1,20 +1,28 @@
 #!/usr/bin/env bash
-#MISE description="Symlink Alfred workflows in alfred/ into Alfred's workflows directory"
+#MISE description="Symlink Alfred workflows and snippet collections into Alfred's preferences"
 set -euo pipefail
 
-dest="$HOME/Library/Application Support/Alfred/Alfred.alfredpreferences/workflows"
+prefs="$HOME/Library/Application Support/Alfred/Alfred.alfredpreferences"
 
-for wf in "$MISE_CONFIG_ROOT"/alfred/*/; do
-  wf="${wf%/}"
-  bid=$(plutil -extract bundleid raw "$wf/info.plist")
-  link="$dest/$bid"
-
-  if [ -L "$link" ] && [ "$(readlink "$link")" = "$wf" ]; then
-    echo "ok       $bid"
-  elif [ -e "$link" ]; then
-    echo "skip     $bid (exists and is not our symlink: $link)"
+link() {
+  local src="${1%/}" dest="$2"
+  if [ -L "$dest" ] && [ "$(readlink "$dest")" = "$src" ]; then
+    echo "ok       $dest"
+  elif [ -e "$dest" ]; then
+    echo "skip     $dest (exists and is not our symlink)"
   else
-    ln -s "$wf" "$link"
-    echo "linked   $bid"
+    mkdir -p "$(dirname "$dest")"
+    ln -s "$src" "$dest"
+    echo "linked   $dest"
   fi
+}
+
+# Workflows are linked by bundle ID, which Alfred uses as the folder name.
+for wf in "$MISE_CONFIG_ROOT"/alfred/workflows/*/; do
+  link "$wf" "$prefs/workflows/$(plutil -extract bundleid raw "$wf/info.plist")"
+done
+
+# Snippet collections are linked by folder name, which Alfred shows as the collection name.
+for col in "$MISE_CONFIG_ROOT"/alfred/snippets/*/; do
+  link "$col" "$prefs/snippets/$(basename "$col")"
 done
